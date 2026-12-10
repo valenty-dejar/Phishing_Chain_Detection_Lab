@@ -25,13 +25,37 @@ All steps were run in one elevated PowerShell session with a common start time (
 | 4 | T1547.001 Registry Run Keys | Atomic test #1 with `command_to_execute = wscript.exe ...\Downloads\invoice.pdf.js` | Event 13: `reg.exe` wrote `HKU\...\CurrentVersion\Run\Atomic Red Team` |
 | 5 | T1053.005 Scheduled Task | Atomic test #7 | To be checked in Splunk |
 
-## 3. Data collection and transfer
+## 3. Data collection
+
+Two datasets were collected: the attack dataset, where every rule must fire, and a baseline of legitimate activity, where no rule should fire.
+
+### 3.1 Attack dataset
 
 1. All Sysmon events since `$start` were collected with `Get-WinEvent`: 2888 events.
 2. Each event was converted to one line of JSON, with every Sysmon field as a named JSON field and the event time as `TimeCreated` in UTC.
 3. The file `attack_chain.json` was copied out of the VM through a dedicated empty shared folder, connected only for the transfer and disconnected right after it.
 4. The file was uploaded to Splunk: index `sysmon_lab`, source type `sysmon_json`, event time taken from `TimeCreated` (`TIMESTAMP_FIELDS = TimeCreated`).
 5. Check: `index=sysmon_lab | stats count` returned 2888, matching the export.
+
+### 3.2 Baseline dataset for false positive testing
+
+For each rule, legitimate actions that look similar to the attack were performed on purpose, so that false positives can be checked against realistic lookalikes and not only against idle background activity.
+
+| Rule | Legitimate lookalike | What was run |
+|---|---|---|
+| 01: script host starts programs | Built-in Windows script run by `cscript.exe` | `cscript C:\Windows\System32\slmgr.vbs /dli` |
+| 01: script host starts programs | Administrative VBScript that starts `cmd.exe` | `wscript C:\Scripts\admin.vbs`, which runs `cmd /c echo ok > %TEMP%\admin.txt` |
+| 02: encoded PowerShell | PowerShell started with `-ExecutionPolicy`, which also begins with `-E` | `powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Get-Date"` |
+| 02: encoded PowerShell | PowerShell with the short alias `-ep` | `powershell.exe -ep bypass -c "Get-Process \| Select-Object -First 1"` |
+| 02: encoded PowerShell | Plain administrative PowerShell command | `powershell.exe -NoProfile -Command "Get-Service \| Select-Object -First 3"` |
+| 03: autostart registry key | Program from a system folder added to `Run` | `reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v "Notes" /d "C:\Windows\System32\notepad.exe"` |
+| 03: autostart registry key | Third-party application that adds itself to autostart during installation | Spotify, installed from the official website |
+| 04: scheduled task | Backup task | `schtasks /create /tn "DailyBackup" /tr "robocopy C:\Users\valya\Documents C:\Backup /MIR" /sc daily /st 03:00` |
+| 04: scheduled task | Task that runs a PowerShell script openly, without `IEX` or Base64 | `schtasks /create /tn "WeeklyCleanup" /tr "powershell.exe -NoProfile -File C:\Scripts\cleanup.ps1" /sc weekly` |
+
+General activity in the same session: browsing in Edge, a Windows Update check, and installing Chrome, which creates its own update tasks.
+
+After each action, the matching Sysmon events were checked in the VM to confirm they had been recorded. The baseline was exported with the same method as the attack dataset, limited to event types 1 and 13, which the rules use, and uploaded to Splunk as index `sysmon_baseline`.
 
 ## 4. Data exploration
 
