@@ -29,7 +29,7 @@ flowchart TB
     end
     subgraph S3["Execution · Defense Evasion"]
         direction LR
-        A3["<b>Encoded PowerShell</b><br/>‑EncodedCommand, 80 variants<br/><small>T1059.001</small>"] -.-> D3["<b>Rule 02</b><br/>encoded command parameter<br/><small>Sysmon Event ID 1</small>"]
+        A3["<b>Encoded PowerShell</b><br/>‑EncodedCommand, 75 variants<br/><small>T1059.001</small>"] -.-> D3["<b>Rule 02</b><br/>encoded command parameter<br/><small>Sysmon Event ID 1</small>"]
     end
     subgraph S4["Persistence"]
         direction LR
@@ -56,6 +56,15 @@ flowchart TB
 ```
 
 Orange: attack steps. Green: Sigma rules in this repository. Purple: [Phishing Email Analyzer](https://github.com/valenty-dejar/Identifying_Phishing_Emails). Dotted arrows show which detection covers each step.
+
+## Methodology
+
+1. **Emulate.** Run each attack step in the isolated VM and collect all Sysmon events.
+2. **Verify telemetry.** Confirm that every step is visible in the logs before writing any rule. For example, all 75 `-EncodedCommand` variants were checked to be recorded.
+3. **Write rules from real data.** Build each Sigma rule from the fields observed in the logs, not from assumptions about how the attack should look.
+4. **Validate.** Convert the rule to SPL and confirm it fires on the attack dataset in Splunk.
+5. **Tune.** Run the rule against logs of normal VM activity and remove false positives.
+6. **Document.** Record results, tuning decisions, and blind spots for each rule.
 
 ## Techniques and emulation
 
