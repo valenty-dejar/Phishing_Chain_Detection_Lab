@@ -3,7 +3,7 @@ id: c837026a-fa39-4501-8867-ebce0bb4ab13
 related:
     - id: 5c6563a7-72aa-45ff-8a12-36fb74475b81
       type: similar
-status: experimental
+status: test
 description: |
     Detects wscript.exe or cscript.exe running host and network reconnaissance commands, either directly
     or through cmd.exe or PowerShell. Malicious script attachments often collect information about the

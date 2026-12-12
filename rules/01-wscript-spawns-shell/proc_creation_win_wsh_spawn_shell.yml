@@ -1,6 +1,6 @@
 title: Windows Script Host Spawning Shell or Reconnaissance Utility
 id: 5c6563a7-72aa-45ff-8a12-36fb74475b81
-status: experimental
+status: test
 description: |
     Detects wscript.exe or cscript.exe starting a command shell, PowerShell or a reconnaissance utility.
     Malicious script attachments (.js, .vbs) commonly use the Windows Script Host to run system commands
