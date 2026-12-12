@@ -1,47 +1,36 @@
-# Rule 01: Windows Script Host Spawning Shell or Reconnaissance Utility
+# Rule 01: Windows Script Host Spawning Shell or Reconnaissance
 
-**File:** `proc_creation_win_wsh_spawn_shell.yml`
 **Attack step:** 2, the user opens `invoice.pdf.js` and the script performs reconnaissance
-**Techniques:** T1059.007 JavaScript, T1059.005 Visual Basic
-**Level:** medium
+**Techniques:** T1059.007 JavaScript, T1059.005 Visual Basic, T1082, T1016, T1033, T1049, T1057, T1135
+
+| File | Level | Fires on |
+|---|---|---|
+| `proc_creation_win_wsh_spawn_shell.yml` | medium | `wscript.exe` or `cscript.exe` starting a shell or a reconnaissance utility |
+| `proc_creation_win_wsh_spawn_recon.yml` | high | the same, but only when the command line runs reconnaissance |
 
 ## What it detects
 
-`wscript.exe` or `cscript.exe` starting a command shell, PowerShell or a reconnaissance utility. Malicious script attachments use the Windows Script Host to run system commands right after they are opened, while legitimate scripts rarely need to start these programs.
-
-## Logic
-
-| Block | Condition | Reason |
-|---|---|---|
-| `selection_parent` | `ParentImage` ends with `\wscript.exe` or `\cscript.exe` | The process was started by the Windows Script Host |
-| `selection_child_image` | `Image` ends with `\cmd.exe`, `\powershell.exe`, `\pwsh.exe` or a reconnaissance utility | What the script started |
-| `selection_child_original_name` | `OriginalFileName` is one of the same programs | Still matches if the program is copied under another name |
-
-Condition: the parent matches and at least one of the child blocks matches.
-
-Not used on purpose:
-
-- **Script location and name** (`Downloads`, `.pdf.js`): an attacker with user rights can place and name a script anywhere.
-- **Parent of the script host:** in the lab it is `cmd.exe` started by Atomic Red Team; in a real attack it would be `explorer.exe`, the same as for a legitimate script opened by the user.
-- **Integrity level:** the lab tests ran with `High` integrity, while a real attachment usually runs with `Medium`.
+Malicious script attachments use the Windows Script Host to run system commands right after they are opened, while legitimate scripts rarely need to start a shell. The medium rule flags any such start for review. The high rule flags the case where the script collects information about the user, host or network, which is the first thing the attack does in step 2.
 
 ## Validation
 
-| Dataset | Expected | Result |
+| Rule | Attack (`sysmon_lab`) | Baseline (`sysmon_baseline`) |
 |---|---|---|
-| Attack (`sysmon_lab`) | 21 | 21: every `cmd.exe` started by `wscript.exe` in step 2 |
-| Baseline (`sysmon_baseline`) | 0 | 1 false positive: `wscript C:\Scripts\admin.vbs` starting `cmd /c echo ok` |
+| medium | 21 of 21 | 1 false positive: `wscript C:\Scripts\admin.vbs` starting `cmd /c echo ok` |
+| high | 15 of 21 | 0 |
 
-`sigma check`: 0 errors, 0 condition errors, 0 issues.
+`sigma check`: 0 errors, 0 issues for both rules.
+
+The high rule does not fire on 6 of the 21 commands: five `dir` listings and one `net use`. Both are common in legitimate logon and admin scripts, so they are left to the medium rule.
 
 ## Tuning decision
 
 The false positive from `admin.vbs` was not excluded. `C:\Scripts` is writable by a regular user, so an attacker could overwrite `admin.vbs` with malicious code and keep the same path. A path-based exclusion would create a bypass.
 
-Instead, alerts are separated by severity: this rule stays at `medium` as a signal to review, and a companion `high` rule covers the case where the script runs reconnaissance commands.
+Instead, alerts are separated by severity: the medium rule is a signal to review, and the high rule marks the case that matches the attack.
 
 ## Blind spots
 
-- **Execution through WMI or COM:** a script can start a program through WMI instead of starting it directly. The parent is then `WmiPrvSE.exe`, not the script host, and this rule does not fire. The lab data shows the same pattern for the encoded PowerShell runs in step 3.
 - **Programs not in the list,** such as `mshta.exe`, `rundll32.exe` or `regsvr32.exe`, which scripts can also use to run code.
 - **A renamed copy of `wscript.exe` or `cscript.exe`:** Sysmon records the parent only by path, without its original file name.
+- **PowerShell reconnaissance cmdlets** such as `Get-CimInstance` or `Get-LocalUser`: the high rule matches command-line utilities only, because the lab data contains no cmdlet-based reconnaissance.
