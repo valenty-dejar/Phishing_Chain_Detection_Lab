@@ -1,6 +1,5 @@
 # Rule 03: Run Key Autostart via Script Host or from Downloads Folder
 
-**File:** `registry_set_win_run_key_script_or_downloads.yml`
 **Attack step:** 4, the attacker adds `invoice.pdf.js` to autostart
 **Techniques:** T1547.001 Registry Run Keys / Startup Folder
 **Level:** high
