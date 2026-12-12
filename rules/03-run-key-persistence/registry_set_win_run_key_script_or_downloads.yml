@@ -1,0 +1,29 @@
+title: Run Key Autostart via Script Host or from Downloads Folder
+id: 03a0bc25-8c7e-4a9a-93ed-c27651edf925
+status: test
+description: Detects a Run or RunOnce registry value that starts a program through the Windows Script Host or from the user's Downloads folder. Malicious attachments use this to run again at every logon.
+references:
+    - https://attack.mitre.org/techniques/T1547/001/
+author: Valentina Matveeva
+date: 2026-12-12
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1547.001
+logsource:
+    category: registry_set
+    product: windows
+detection:
+    selection_key:
+        TargetObject|contains:
+            - '\CurrentVersion\Run\'
+            - '\CurrentVersion\RunOnce\'
+    selection_details:
+        Details|contains:
+            - 'wscript'
+            - 'cscript'
+            - '\Downloads\'
+    condition: all of selection_*
+falsepositives:
+    - Software installers started from the Downloads folder that register themselves for autostart
+level: high
