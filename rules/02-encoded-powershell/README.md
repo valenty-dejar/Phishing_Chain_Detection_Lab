@@ -1,6 +1,5 @@
 # Rule 02: PowerShell Encoded Command Execution
 
-**File:** `proc_creation_win_powershell_encoded_cmd.yml`
 **Attack step:** 3, the attacker runs a base64-encoded PowerShell command
 **Techniques:** T1059.001 PowerShell, T1027.010 Command Obfuscation
 **Level:** high
