@@ -116,16 +116,37 @@ index=sysmon_lab EventId=<id> | fieldsummary maxvals=3 | where count > 0 | table
 
 ## 5. Rule development
 
-_Planned._ For each rule, this section will record:
+Each rule was written the same way:
 
-- **What the rule detects** and which attack step it covers.
-- **Why this logic:** which fields and values in the data distinguish the attack from normal activity.
-- **The Sigma rule** and its SPL conversion.
+1. Query the attack and baseline events for the step in Splunk.
+2. Find what separates the attack from normal activity in the same fields.
+3. Write the Sigma rule, run `sigma check` and convert it with `sigma convert -t splunk -p sysmon`.
+
+| Rule | Step | Logic |
+|---|---|---|
+| [01](../rules/01-wscript-spawns-shell/) medium | 2 | `wscript`/`cscript` starts a shell or a reconnaissance utility |
+| [01](../rules/01-wscript-spawns-shell/) high | 2 | the same, with reconnaissance commands in the command line |
+| [02](../rules/02-encoded-powershell/) | 3 | PowerShell with `-EncodedCommand` or any of its 15 abbreviations, any switch character |
+| [03](../rules/03-run-key-persistence/) | 4 | `Run`/`RunOnce` value that starts `wscript`/`cscript` or a file from `Downloads` |
+| [04](../rules/04-scheduled-task-encoded-payload/) | 5 | `schtasks /create` with `FromBase64String` or `IEX(` in the task command |
 
 ## 6. Validation and results
 
-_Planned._ For each rule, this section will record:
+Each converted rule was run in Splunk against both datasets over all time.
 
-- **Detection on the attack dataset:** expected and actual number of matches.
-- **False positives** on logs of normal VM activity, and how the rule was tuned.
-- **Blind spots:** what the rule does not detect and why.
+| Rule | Attack (`sysmon_lab`) | Baseline (`sysmon_baseline`) |
+|---|---|---|
+| 01 medium | 21 of 21 | 1 (`admin.vbs`) |
+| 01 high | 15 of 21 | 0 |
+| 02 | 75 of 75 | 0 |
+| 03 | 1 of 1 | 0 |
+| 04 | 1 of 1 | 0 |
+
+Tuning during validation:
+
+- **Rule 01:** the `admin.vbs` false positive was not excluded, because `C:\Scripts` is writable by the user. The rule was split into medium and high instead.
+- **Rule 02:** the first version returned 150. Half of the matches were the emulation tool itself, whose parameters start with `-Enco`. Listing all 15 spellings, each followed by a space, fixed it.
+- **Rule 03:** the key path ends with a backslash (`\Run\`) so that `RunNotification` entries are not matched.
+- **Rule 04:** `IEX` is matched as `IEX(`, because plain `IEX` also matches `msiexec` and temporary folder names.
+
+Blind spots for each rule are listed in its README.
