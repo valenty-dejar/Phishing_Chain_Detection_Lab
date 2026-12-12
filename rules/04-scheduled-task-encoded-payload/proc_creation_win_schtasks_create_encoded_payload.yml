@@ -1,0 +1,31 @@
+title: Scheduled Task Created With Base64 Decoding and Execution
+id: f39ed064-c824-4bb0-a867-4986e0715fe4
+status: test
+description: Detects schtasks.exe creating a task whose command decodes base64 and runs the result with IEX. Legitimate tasks run a script file or a program, not code assembled from encoded data.
+references:
+    - https://attack.mitre.org/techniques/T1053/005/
+author: Valentina Matveeva
+date: 2026-12-12
+tags:
+    - attack.execution
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1053.005
+    - attack.t1059.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_image:
+        - Image|endswith: '\schtasks.exe'
+        - OriginalFileName: 'schtasks.exe'
+    selection_create:
+        CommandLine|contains|windash: ' -create '
+    selection_payload:
+        CommandLine|contains:
+            - 'FromBase64String'
+            - 'IEX('
+    condition: all of selection_*
+falsepositives:
+    - Unknown
+level: high
