@@ -9,7 +9,7 @@ This document describes how the lab work was done, step by step: how the attack 
 | Virtual machine | Windows 11 ARM64, local account, UTM |
 | Telemetry | Sysmon v15.22 (`Sysmon64a.exe`) with [SwiftOnSecurity sysmon-config](https://github.com/SwiftOnSecurity/sysmon-config) |
 | Emulation | Invoke-AtomicRedTeam, AtomicTestHarnesses |
-| Analysis | Splunk Enterprise outside the VM, index `sysmon_lab` |
+| Analysis | Splunk Enterprise outside the VM, indexes `sysmon_lab` and `sysmon_baseline` |
 | Rule conversion | sigma-cli with the `splunk` and `sysmon` plugins |
 
 Before testing, the VM was cloned and isolated: host-only networking, clipboard sharing disabled, no shared folders, no USB passthrough.
@@ -23,7 +23,7 @@ All steps were run in one elevated PowerShell session with a common start time (
 | 2 | T1059.007 JavaScript | `xpexplore.js` copied to `Downloads\invoice.pdf.js`, Atomic test #3 run against this file | Event 1: `wscript.exe` started `cmd.exe` 21 times, which started `ipconfig`, `net`/`net1`, `tracert`, `netstat`, `tasklist`, `systeminfo` |
 | 3 | T1059.001 PowerShell | Atomic test #15 run for every combination of 15 parameter spellings and 5 switch characters | Event 1: all 75 runs recorded, 5 per spelling |
 | 4 | T1547.001 Registry Run Keys | Atomic test #1 with `command_to_execute = wscript.exe ...\Downloads\invoice.pdf.js` | Event 13: `reg.exe` wrote `HKU\...\CurrentVersion\Run\Atomic Red Team` |
-| 5 | T1053.005 Scheduled Task | Atomic test #7 | To be checked in Splunk |
+| 5 | T1053.005 Scheduled Task | Atomic test #7 | Event 1: `cmd.exe` started `schtasks.exe /Create /TN "ATOMIC-T1053.005"` with a Base64-decoding PowerShell command. The registry write was not recorded |
 
 ## 3. Data collection
 
@@ -49,11 +49,11 @@ For each rule, legitimate actions that look similar to the attack were performed
 | 02: encoded PowerShell | PowerShell with the short alias `-ep` | `powershell.exe -ep bypass -c "Get-Process \| Select-Object -First 1"` |
 | 02: encoded PowerShell | Plain administrative PowerShell command | `powershell.exe -NoProfile -Command "Get-Service \| Select-Object -First 3"` |
 | 03: autostart registry key | Program from a system folder added to `Run` | `reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v "Notes" /d "C:\Windows\System32\notepad.exe"` |
-| 03: autostart registry key | Third-party application that adds itself to autostart during installation | Spotify, installed from the official website |
+| 03: autostart registry key | Third-party application installed from the official website | Spotify. No `Run` entry was recorded during its installation |
 | 04: scheduled task | Backup task | `schtasks /create /tn "DailyBackup" /tr "robocopy C:\Users\valya\Documents C:\Backup /MIR" /sc daily /st 03:00` |
 | 04: scheduled task | Task that runs a PowerShell script openly, without `IEX` or Base64 | `schtasks /create /tn "WeeklyCleanup" /tr "powershell.exe -NoProfile -File C:\Scripts\cleanup.ps1" /sc weekly` |
 
-General activity in the same session: browsing in Edge, a Windows Update check, and installing Chrome, which creates its own update tasks.
+General activity in the same session: browsing in Edge, which wrote its `MicrosoftEdgeAutoLaunch` value to `Run` three times, a Windows Update check, and installing Chrome, which creates its own update tasks.
 
 After each action, the matching Sysmon events were checked in the VM to confirm they had been recorded. The baseline was exported with the same method as the attack dataset, limited to event types 1 and 13, which the rules use, and uploaded to Splunk as index `sysmon_baseline`.
 
@@ -124,11 +124,11 @@ Each rule was written the same way:
 
 | Rule | Step | Logic |
 |---|---|---|
-| [01](../rules/01-wscript-spawns-shell/) medium | 2 | `wscript`/`cscript` starts a shell or a reconnaissance utility |
-| [01](../rules/01-wscript-spawns-shell/) high | 2 | the same, with reconnaissance commands in the command line |
-| [02](../rules/02-encoded-powershell/) | 3 | PowerShell with `-EncodedCommand` or any of its 15 abbreviations, any switch character |
-| [03](../rules/03-run-key-persistence/) | 4 | `Run`/`RunOnce` value that starts `wscript`/`cscript` or a file from `Downloads` |
-| [04](../rules/04-scheduled-task-encoded-payload/) | 5 | `schtasks /create` with `FromBase64String` or `IEX(` in the task command |
+| [01](rules/01-wscript-spawns-shell/) medium | 2 | `wscript`/`cscript` starts a shell or a reconnaissance utility |
+| [01](rules/01-wscript-spawns-shell/) high | 2 | the same, with reconnaissance commands in the command line |
+| [02](rules/02-encoded-powershell/) | 3 | PowerShell with `-EncodedCommand` or any of its 15 abbreviations, any switch character |
+| [03](rules/03-run-key-persistence/) | 4 | `Run`/`RunOnce` value that starts `wscript`/`cscript` or a file from `Downloads` |
+| [04](rules/04-scheduled-task-encoded-payload/) | 5 | `schtasks /create` with `FromBase64String` or `IEX(` in the task command |
 
 ## 6. Validation and results
 

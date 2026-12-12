@@ -9,7 +9,7 @@ This project continues [Phishing Email Analyzer](https://github.com/valenty-deja
 A composite scenario built from real-world techniques. It is not a reproduction of a single threat actor.
 
 1. A user receives a phishing email with an attachment named `invoice.pdf.js`. With file extensions hidden, it looks like a PDF.
-2. The user opens it. `wscript.exe` runs the JavaScript, which performs host reconnaissance (`whoami`, `ipconfig`, `systeminfo`, `tasklist`, `netstat`). This step is based on the behavior of the Kopiluwak JavaScript trojan.
+2. The user opens it. `wscript.exe` runs the JavaScript, which performs host reconnaissance (`ipconfig`, `net`, `systeminfo`, `tasklist`, `netstat`, `tracert`). This step is based on the behavior of the Kopiluwak JavaScript trojan.
 3. The attacker runs PowerShell with a Base64-encoded command to hide its content.
 4. The attacker establishes persistence by adding the script to the `HKCU\...\CurrentVersion\Run` registry key.
 5. The attacker adds a second persistence mechanism: a daily scheduled task that reads a Base64-encoded command from the registry and executes it with PowerShell. This step is based on a persistence technique used by Qakbot.
@@ -27,17 +27,17 @@ flowchart TB
         direction LR
         A2["<b>Script execution and recon</b><br/>wscript.exe runs JavaScript<br/><small>T1059.007</small>"] -.-> D2["<b>Rule 01</b><br/>wscript spawns shell or recon tools<br/><small>Sysmon Event ID 1</small>"]
     end
-    subgraph S3["Execution · Defense Evasion"]
+    subgraph S3["Execution · Stealth"]
         direction LR
-        A3["<b>Encoded PowerShell</b><br/>‑EncodedCommand, 75 variants<br/><small>T1059.001</small>"] -.-> D3["<b>Rule 02</b><br/>encoded command parameter<br/><small>Sysmon Event ID 1</small>"]
+        A3["<b>Encoded PowerShell</b><br/>‑EncodedCommand, 75 variants<br/><small>T1059.001 · T1027.010</small>"] -.-> D3["<b>Rule 02</b><br/>encoded command parameter<br/><small>Sysmon Event ID 1</small>"]
     end
     subgraph S4["Persistence"]
         direction LR
-        A4["<b>Registry Run key</b><br/>HKCU\...\CurrentVersion\Run<br/><small>T1547.001</small>"] -.-> D4["<b>Rule 03</b><br/>Run key value set<br/><small>Sysmon Event ID 13</small>"]
+        A4["<b>Registry Run key</b><br/>HKCU\...\CurrentVersion\Run<br/><small>T1547.001</small>"] -.-> D4["<b>Rule 03</b><br/>Run key starts script host<br/>or file from Downloads<br/><small>Sysmon Event ID 13</small>"]
     end
     subgraph S5["Persistence"]
         direction LR
-        A5["<b>Scheduled task, Qakbot-style</b><br/>Base64 command stored in registry<br/><small>T1053.005</small>"] -.-> D5["<b>Rule 04</b><br/>schtasks launches encoded PowerShell<br/><small>Sysmon Event ID 1</small>"]
+        A5["<b>Scheduled task, Qakbot-style</b><br/>Base64 command stored in registry<br/><small>T1053.005</small>"] -.-> D5["<b>Rule 04</b><br/>schtasks creates task<br/>with Base64 decoding and IEX<br/><small>Sysmon Event ID 1</small>"]
     end
 
     S1 ==> S2 ==> S3 ==> S4 ==> S5
@@ -63,8 +63,10 @@ Orange: attack steps. Green: Sigma rules in this repository. Purple: [Phishing E
 2. **Verify telemetry.** Confirm that every step is visible in the logs before writing any rule. For example, all 75 `-EncodedCommand` variants were checked to be recorded.
 3. **Write rules from real data.** Build each Sigma rule from the fields observed in the logs, not from assumptions about how the attack should look.
 4. **Validate.** Convert the rule to SPL and confirm it fires on the attack dataset in Splunk.
-5. **Tune.** Run the rule against logs of normal VM activity and remove false positives.
+5. **Tune.** Run the rule against logs of normal VM activity, measure false positives and tune the rule.
 6. **Document.** Record results, tuning decisions, and blind spots for each rule.
+
+The full process with data and results is described in [lab-walkthrough.md](lab-walkthrough.md). The Sigma rules and a README for each are in [rules/](rules/).
 
 ## Techniques and emulation
 
