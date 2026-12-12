@@ -1,0 +1,55 @@
+title: Windows Script Host Spawning Shell or Reconnaissance Utility
+id: 5c6563a7-72aa-45ff-8a12-36fb74475b81
+status: experimental
+description: |
+    Detects wscript.exe or cscript.exe starting a command shell, PowerShell or a reconnaissance utility.
+    Malicious script attachments (.js, .vbs) commonly use the Windows Script Host to run system commands
+    right after the user opens them. Legitimate scripts rarely need to start these programs.
+references:
+    - https://attack.mitre.org/techniques/T1059/007/
+    - https://attack.mitre.org/techniques/T1059/005/
+author: Valentina Matveeva
+date: 2026-12-10
+tags:
+    - attack.execution
+    - attack.t1059.005
+    - attack.t1059.007
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_parent:
+        ParentImage|endswith:
+            - '\wscript.exe'
+            - '\cscript.exe'
+    selection_child_image:
+        Image|endswith:
+            - '\cmd.exe'
+            - '\powershell.exe'
+            - '\pwsh.exe'
+            - '\whoami.exe'
+            - '\net.exe'
+            - '\net1.exe'
+            - '\ipconfig.exe'
+            - '\systeminfo.exe'
+            - '\tasklist.exe'
+            - '\netstat.exe'
+            - '\nltest.exe'
+    selection_child_original_name:
+        OriginalFileName:
+            - 'Cmd.Exe'
+            - 'PowerShell.EXE'
+            - 'pwsh.dll'
+            - 'whoami.exe'
+            - 'net.exe'
+            - 'net1.exe'
+            - 'ipconfig.exe'
+            - 'sysinfo.exe'
+            - 'tasklist.exe'
+            - 'netstat.exe'
+            - 'nltestrk.exe'
+    condition: selection_parent and 1 of selection_child_*
+falsepositives:
+    - Administrative and logon scripts that call cmd.exe or net.exe, for example to map network drives
+    - Legacy software installers that use VBScript wrappers
+level: medium
