@@ -1,0 +1,46 @@
+title: PowerShell Encoded Command Execution
+id: ac1be151-6050-47c9-b791-1ae2294c26e1
+status: test
+description: Detects PowerShell started with the -EncodedCommand parameter or any of its abbreviations, written with any dash or slash variant. Attackers encode commands in base64 to hide them from the command line.
+references:
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://attack.mitre.org/techniques/T1027/010/
+author: Valentina Matveeva
+date: 2026-12-12
+tags:
+    - attack.execution
+    - attack.stealth
+    - attack.t1059.001
+    - attack.t1027.010
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_image:
+        - Image|endswith:
+              - '\powershell.exe'
+              - '\pwsh.exe'
+        - OriginalFileName:
+              - 'PowerShell.EXE'
+              - 'pwsh.dll'
+    selection_flag:
+        CommandLine|contains|windash:
+            - ' -e '
+            - ' -ec '
+            - ' -en '
+            - ' -enc '
+            - ' -enco '
+            - ' -encod '
+            - ' -encode '
+            - ' -encoded '
+            - ' -encodedc '
+            - ' -encodedco '
+            - ' -encodedcom '
+            - ' -encodedcomm '
+            - ' -encodedcomma '
+            - ' -encodedcomman '
+            - ' -encodedcommand '
+    condition: all of selection_*
+falsepositives:
+    - Administrative or deployment tools that pass encoded commands to PowerShell
+level: high
